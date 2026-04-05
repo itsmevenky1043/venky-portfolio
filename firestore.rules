@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || 
+         request.auth.token.email == "itsmevenky7001@gmail.com");
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /contactSubmissions/{submissionId} {
+      allow create: if request.resource.data.keys().hasAll(['name', 'email', 'message', 'createdAt']) &&
+                   request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+                   isValidEmail(request.resource.data.email) &&
+                   request.resource.data.message is string && request.resource.data.message.size() > 0;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /resumeScanResults/{scanId} {
+      allow create: if request.resource.data.keys().hasAll(['atsScore', 'matchPercentage', 'createdAt']) &&
+                   request.resource.data.atsScore is number &&
+                   request.resource.data.matchPercentage is number;
+      allow read: if true; // Allow public viewing of analytics if needed
+      allow update, delete: if isAdmin();
+    }
+  }
+}
